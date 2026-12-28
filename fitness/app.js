@@ -287,7 +287,7 @@ async function online(btn) {
   if (q.length < 2) { toast('Gib oben zuerst ein, was du suchst.'); $('#q').focus(); return; }
   btn.disabled = true; btn.textContent = 'Suche läuft …';
   try {
-    const d = await offFetch(`${OFF}/cgi/search.pl?action=process&json=1&search_simple=1&page_size=30&sort_by=unique_scans_n&search_terms=${encodeURIComponent(q)}&${OFF_FIELDS}`);
+    const d = await offFetch(`${OFF}/cgi/search.pl?action=process&json=1&search_simple=1&page_size=30&sort_by=unique_scans_n&tagtype_0=countries&tag_contains_0=contains&tag_0=germany&search_terms=${encodeURIComponent(q)}&${OFF_FIELDS}`);
     if (!btn.isConnected) return;
     results = (d.products || []).map((p) => L.fromOff(p)).filter(Boolean).map((x) => ({ ...x, sub: 'Online' }));
     $('#foods').innerHTML = foodRows();
