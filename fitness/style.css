@@ -5,7 +5,7 @@
 /* Farben der Hantelscheiben: 25 rot, 20 blau, 15 gelb, 10 grün */
 :root{color-scheme:light dark;
 --bg:#e9ecee;--card:#fff;--sunk:#eef1f3;--ink:#14181b;--ink2:#56616a;--line:#d5dade;--grid:#e4e8eb;--ctl:#7d8890;
---red:#d8362f;--blue:#2563d9;--yellow:#c98a00;--green:#1f8f4e;--steel:#aab3b9;--inv:#fff;
+--red:#d8362f;--blue:#2563d9;--yellow:#b57b00;--green:#1f8f4e;--steel:#aab3b9;--inv:#fff;
 --num:"Barlow Condensed","Arial Narrow",sans-serif}
 @media(prefers-color-scheme:dark){:root{
 --bg:#14181b;--card:#1d2226;--sunk:#272d32;--ink:#f0f3f4;--ink2:#a3adb4;--line:#343c42;--grid:#2b3237;--ctl:#77828a;
@@ -131,3 +131,32 @@ th:first-child,td:first-child{text-align:left}
 @media(max-width:350px){.big{font-size:52px}.actions button{font-size:13px}}
 .pick .n{display:block}.load:empty{display:none}.set .ok{color:var(--steel)}.two{row-gap:0}
 body.timing #toast{bottom:calc(env(safe-area-inset-bottom) + 138px)}
+
+/* Farbsystem: Essen rot, Kraft blau, Laufen grün, Körper gelb */
+:root{--s-food:#d8362f;--s-gym:#2563d9;--s-run:#1b8346;--s-body:#f2b705}
+.k-food{--c:var(--red);--s:var(--s-food)}.k-gym,.ex{--c:var(--blue);--s:var(--s-gym)}.k-run{--c:var(--green);--s:var(--s-run)}.k-body{--c:var(--yellow);--s:var(--s-body)}
+.card[class*=" k-"] h2,.ex h2{display:flex;align-items:center;gap:9px}
+.card[class*=" k-"] h2::before,.ex h2::before{content:"";flex:none;width:7px;height:20px;border-radius:3px;background:var(--s)}
+.ex.full h2::before{background:var(--green)}
+.actions button svg{width:40px;height:40px;padding:9px;border-radius:11px;background:var(--s);color:#fff}
+.actions button.k-body svg{color:#14181b}
+.actions button{min-height:88px}
+.hero{background:var(--s-gym);color:#fff}.hero .muted{color:#dfe8fc}.hero h2{font-size:28px}
+.hero .btn{background:rgb(255 255 255/.16);color:#fff}.hero .btn.main{background:#fff;color:#14181b}
+.hero :focus-visible{outline-color:#fff}
+.btn.main.gym{background:var(--s-gym);color:#fff}
+.hint.up{background:color-mix(in srgb,var(--green) 18%,var(--card));box-shadow:inset 4px 0 var(--green);padding-left:16px}
+.card.good{background:color-mix(in srgb,var(--green) 16%,var(--card));box-shadow:inset 5px 0 var(--green)}
+.card.warn{background:color-mix(in srgb,var(--s-body) 20%,var(--card));box-shadow:inset 5px 0 var(--s-body)}
+.big.over{color:var(--red)}
+#tabs .t-heute{--c:var(--ink)}#tabs .t-essen{--c:var(--red)}#tabs .t-training{--c:var(--blue)}#tabs .t-verlauf{--c:var(--yellow)}
+#tabs button[aria-current] svg{color:var(--c)}#tabs button[aria-current]::before{background:var(--c)}
+/* Haken für Lauf und Gym */
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.check{background:var(--card);border-radius:14px;box-shadow:inset 0 0 0 2px var(--s);display:flex;flex-direction:column}
+.check>button:first-child{display:flex;align-items:center;gap:10px;text-align:left;padding:12px;min-height:72px;flex:1}
+.check b{display:block;font-size:17px}.check .small{display:block;line-height:1.3}
+.check .box{flex:none;width:32px;height:32px;border-radius:9px;border:2px solid var(--ctl);display:grid;place-items:center;color:transparent}
+.check.on{background:var(--s);color:#fff}
+.check.on .box{background:#fff;border-color:#fff;color:var(--s)}
+.adj{min-height:44px;font-weight:600;font-size:14px;border-top:1px solid rgb(255 255 255/.3)}
