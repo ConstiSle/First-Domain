@@ -130,3 +130,4 @@ th,td{text-align:right;padding:5px 4px;border-top:1px solid var(--grid)}
 th:first-child,td:first-child{text-align:left}
 @media(max-width:350px){.big{font-size:52px}.actions button{font-size:13px}}
 .pick .n{display:block}.load:empty{display:none}.set .ok{color:var(--steel)}.two{row-gap:0}
+body.timing #toast{bottom:calc(env(safe-area-inset-bottom) + 138px)}

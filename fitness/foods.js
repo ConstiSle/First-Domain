@@ -114,7 +114,7 @@ export const FOODS = RAW.split('\n').map((l) => {
 });
 
 // Übungen: Name | Art (bar = Langhantel, bw = Körpergewicht plus Zusatz) | Wdh. von | bis | Steigerung in kg
-export const EXERCISES = `Kniebeuge|bar|6|10|5
+export const EXERCISES = `Kniebeugen|bar|6|10|5
 Bankdrücken|bar|6|10|2.5
 Rumänisches Kreuzheben|bar|8|10|5
 Kreuzheben|bar|5|8|5
@@ -130,30 +130,40 @@ Bulgarian Split Squats||8|12|2
 Beinpresse||8|12|5
 Beinstrecker||10|15|2.5
 Beinbeuger||10|15|2.5
-Wadenheben||10|15|5
+Wadenheben||12|15|5
 Latzug||8|12|2.5
 Rudern am Kabel||8|12|2.5
 Brustpresse Maschine||8|12|2.5
-Butterfly||10|15|2.5
-Seitheben||12|15|1
+Butterfly-Maschine||10|15|2.5
+Reverse Butterfly||12|15|2.5
+Low Rows||8|12|2.5
+Seitheben||12|20|1
 Face Pulls||12|15|2.5
-Bizepscurls||10|15|1
-Hammercurls||10|15|1
-Trizepsdrücken am Kabel||10|15|2.5
+Bizeps-Curls||8|12|1
+Hammer-Curls||8|12|1
+Trizeps Pushdowns||10|15|2.5
+Overhead-Trizeps||10|15|2.5
 Crunches am Kabel||10|15|2.5
-Klimmzüge|bw|5|10|2.5
-Dips|bw|6|12|2.5
+Klimmzüge|bw|6|10|2.5
+Dips|bw|6|10|2.5
 Liegestütze|bw|8|20|2.5
 Beinheben hängend|bw|8|15|1`.split('\n').map((l) => {
   const [n, kind, lo, hi, step] = l.split('|');
   return { n, kind, lo: +lo, hi: +hi, step: +step };
 });
 
+// Pausen in Sekunden: schwere Übungen 2 bis 3 Minuten, Isolationsübungen 60 bis 90 Sekunden
 export const defaultPlans = () => {
-  const ex = (n, sets) => ({ ...EXERCISES.find((e) => e.n === n), sets });
+  const ex = (n, sets, rest = 75, note = '') => ({ ...EXERCISES.find((e) => e.n === n), sets, rest, note });
   return [
-    { id: 'A', name: 'Ganzkörper A', ex: [ex('Kniebeuge', 3), ex('Bankdrücken', 3), ex('Rudern am Kabel', 3), ex('Seitheben', 3), ex('Bizepscurls', 2), ex('Crunches am Kabel', 3)] },
-    { id: 'B', name: 'Ganzkörper B', ex: [ex('Rumänisches Kreuzheben', 3), ex('Schulterdrücken Kurzhantel', 3), ex('Latzug', 3), ex('Ausfallschritte', 3), ex('Trizepsdrücken am Kabel', 2), ex('Wadenheben', 3)] },
-    { id: 'C', name: 'Ganzkörper C', ex: [ex('Beinpresse', 3), ex('Schrägbankdrücken Kurzhantel', 3), ex('Klimmzüge', 3), ex('Beinbeuger', 3), ex('Face Pulls', 2), ex('Beinheben hängend', 3)] },
+    { id: 'mo', day: 1, name: 'Brust & Rücken', note: '', ex: [ex('Dips', 3, 150, 'brustbetont'), ex('Klimmzüge', 3, 150), ex('Butterfly-Maschine', 3), ex('Low Rows', 3, 150, 'Brustpolster, Ellenbogen nach außen'), ex('Seitheben', 3), ex('Trizeps Pushdowns', 2)] },
+    { id: 'mi', day: 3, name: 'Beine, Schultern & Bizeps', note: '', ex: [ex('Kniebeugen', 3, 150), ex('Bizeps-Curls', 3), ex('Beinbeuger', 3, 75, 'Maschine'), ex('Seitheben', 3), ex('Reverse Butterfly', 3), ex('Wadenheben', 3)] },
+    { id: 'fr', day: 5, name: 'Brust & Arme', note: 'Wenn die Zeit knapp ist, streich zuerst das Seitheben.', ex: [ex('Dips', 3, 150, 'brustbetont'), ex('Klimmzüge', 3, 150), ex('Hammer-Curls', 3), ex('Butterfly-Maschine', 3), ex('Low Rows', 2, 150, 'oberer Rücken'), ex('Beinstrecker', 3), ex('Overhead-Trizeps', 3), ex('Seitheben', 2)] },
   ];
 };
+
+const OLD = ['Ganzkörper A:Kniebeuge,Bankdrücken,Rudern am Kabel,Seitheben,Bizepscurls,Crunches am Kabel',
+  'Ganzkörper B:Rumänisches Kreuzheben,Schulterdrücken Kurzhantel,Latzug,Ausfallschritte,Trizepsdrücken am Kabel,Wadenheben',
+  'Ganzkörper C:Beinpresse,Schrägbankdrücken Kurzhantel,Klimmzüge,Beinbeuger,Face Pulls,Beinheben hängend'].join('|');
+/** Ersetzt die Vorlagen der ersten Fassung, aber nur wenn sie nie geändert wurden */
+export const upgradePlans = (plans) => (plans.map((p) => `${p.name}:${p.ex.map((e) => e.n)}`).join('|') === OLD ? defaultPlans() : plans);

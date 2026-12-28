@@ -1,5 +1,5 @@
 // Bei jeder Änderung an der App VERSION erhöhen, damit Handys die neue Fassung laden.
-const VERSION = 'hantelbuch-1';
+const VERSION = 'hantelbuch-2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'logic.js', 'foods.js', 'charts.js', 'scanner.js', 'manifest.webmanifest',
   'vendor/barcode-detector.js', 'vendor/zxing_reader.wasm', 'icons/icon.svg', 'icons/icon-192.png',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-600-normal.woff2',

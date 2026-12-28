@@ -1,5 +1,5 @@
 import * as L from './logic.js';
-import { FOODS, EXERCISES, defaultPlans } from './foods.js';
+import { FOODS, EXERCISES, defaultPlans, upgradePlans } from './foods.js';
 import { chart, fmt, shortDate } from './charts.js';
 import { scanLive, scanImage } from './scanner.js';
 
@@ -7,10 +7,11 @@ import { scanLive, scanImage } from './scanner.js';
 const KEY = 'hantelbuch';
 const LISTS = ['food', 'items', 'workouts', 'runs', 'body', 'plans'];
 const fresh = () => ({ v: 1, profile: null, food: [], items: [], workouts: [], runs: [], body: [], plans: defaultPlans(), draft: null, backup: null });
+const merge = (d) => { const s = { ...fresh(), ...d }; s.plans = upgradePlans(s.plans); return s; };
 function load() {
   const text = localStorage.getItem(KEY);
   if (!text) return fresh();
-  try { return { ...fresh(), ...JSON.parse(text) }; } catch {
+  try { return merge(JSON.parse(text)); } catch {
     localStorage.setItem(`${KEY}-defekt`, text); // nichts still überschreiben
     return fresh();
   }
@@ -337,7 +338,12 @@ const workoutRows = (xs) => xs.map((w) => `<li><button class="pick" data-a="show
 const runRows = (xs) => xs.map((r) => `<li><div class="grow" style="padding:8px 0"><span class="n">Lauf, ${dec(r.km)} km</span><span class="small muted">${esc(longDate(r.date))} · ${pace(r.sec, r.km)} min/km</span></div>${iconBtn('x', 'Lauf löschen', `data-a="delRun" data-id="${r.id}"`)}</li>`).join('');
 const slots = (done, plan, c) => `<div class="slots" style="--c:var(--${c})" role="img" aria-label="${done} von ${plan}">${Array.from({ length: Math.max(done, Math.ceil(plan)) }, (_, i) => `<i class="${i < done ? 'on' : i >= plan - 0.5 && plan % 1 ? 'opt' : ''}"></i>`).join('')}</div>`;
 const planText = (n) => (n === 2.5 ? '2 bis 3' : dec(n));
+const DAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const dayName = (p) => (p.day == null ? '' : DAYS[p.day]);
 function nextPlan() {
+  // Der Plan für den heutigen Wochentag hat Vorrang, sonst geht es der Reihe nach weiter
+  const due = S.plans.find((p) => p.day === new Date().getDay());
+  if (due && !S.workouts.some((w) => w.date === today() && w.plan === due.id)) return due;
   const last = [...S.workouts].sort(byDate).reverse().find((w) => S.plans.some((p) => p.id === w.plan));
   return S.plans[last ? (S.plans.findIndex((p) => p.id === last.plan) + 1) % S.plans.length : 0];
 }
@@ -350,10 +356,10 @@ function viewTraining() {
   <section class="card"><h2 style="margin-bottom:12px">Diese Woche</h2><div class="two">
     <div>${slots(gym, p.strengthPerWeek, 'red')}<div style="margin-top:8px"><b>${gym}</b> von ${dec(p.strengthPerWeek)}<br><span class="small muted">Krafttraining</span></div></div>
     <div>${slots(runs.length, p.runsPerWeek, 'green')}<div style="margin-top:8px"><b>${runs.length}</b> von ${planText(p.runsPerWeek)}<br><span class="small muted">Laufen, ${dec(round1(runs.reduce((a, r) => a + r.km, 0)))} km</span></div></div></div></section>
-  <section class="card"><span class="small muted">Als Nächstes dran</span><h2>${esc(next.name)}</h2><p class="small muted" style="margin:4px 0 14px">${next.ex.map((e) => esc(e.n)).join(', ') || 'Noch keine Übungen'}</p>
+  <section class="card"><span class="small muted">${next.day === new Date().getDay() && !S.workouts.some((w) => w.date === today() && w.plan === next.id) ? 'Heute dran' : `Als Nächstes dran${next.day == null ? '' : `, ${dayName(next)}`}`}</span><h2>${esc(next.name)}</h2><p class="small muted" style="margin:4px 0 14px">${next.ex.map((e) => esc(e.n)).join(', ') || 'Noch keine Übungen'}</p>
     <button class="btn main full" data-a="start" data-id="${esc(next.id)}">Training starten</button><button class="btn full" style="margin-top:8px" data-a="addRun">${icon('lauf')}Lauf eintragen</button></section>
   <section class="card"><h2 style="margin-bottom:6px">Pläne</h2>
-    ${S.plans.map((x) => `<div class="plan"><button class="pick" data-a="start" data-id="${esc(x.id)}"><span class="n">${esc(x.name)}</span><span class="small muted">${x.ex.length} Übungen · Antippen zum Starten</span></button>${iconBtn('stift', `${x.name} bearbeiten`, `data-a="editPlan" data-id="${esc(x.id)}"`)}</div>`).join('')}
+    ${S.plans.map((x) => `<div class="plan"><button class="pick" data-a="start" data-id="${esc(x.id)}"><span class="n">${esc(x.name)}</span><span class="small muted">${x.day == null ? '' : `${dayName(x)} · `}${x.ex.length} Übungen</span></button>${iconBtn('stift', `${x.name} bearbeiten`, `data-a="editPlan" data-id="${esc(x.id)}"`)}</div>`).join('')}
     <button class="link" data-a="newPlan">Neuen Plan anlegen</button></section>
   <section class="card"><h2 style="margin-bottom:6px">Letzte Einheiten</h2>${hist.length ? `<ul class="list">${hist.map((x) => (x.w ? workoutRows([x]) : runRows([x]))).join('')}</ul>` : '<p class="empty">Hier erscheinen deine Trainings und Läufe.</p>'}</section>`;
 }
@@ -376,12 +382,14 @@ function loadHtml(e) {
   return `<i class="rod"></i>${r.plates.map((p) => `<i class="disc" style="background:var(--${C[p][0]});height:${C[p][1]}px;width:${C[p][2]}px"></i>`).join('')}<i class="rod"></i>
     <span>${r.plates.length ? `Je Seite ${r.plates.map(dec).join(' + ')}` : 'Leere Stange'}${r.rest ? `, ${dec(r.rest)} kg nicht steckbar` : ''}</span>`;
 }
+const restText = (s) => (s < 120 ? `${s} s` : `${dec(s / 60)} min`);
 function viewWorkout() {
   const d = S.draft;
   return `<div class="head"><h1>${esc(d.name)}</h1><button class="link" data-a="cancelWorkout">Verwerfen</button></div>
-  ${d.ex.map((e, xi) => `<section class="card" data-x="${xi}"><div class="row between"><div class="grow"><h2>${esc(e.n)}</h2><span class="small muted">Ziel: ${e.lo} bis ${e.hi} Wiederholungen</span></div>${iconBtn('x', `${e.n} entfernen`, `data-a="dropEx" data-x="${xi}"`)}</div>
+  ${d.note ? `<p class="card">${esc(d.note)}</p>` : ''}
+  ${d.ex.map((e, xi) => `<section class="card" data-x="${xi}"><div class="row between"><div class="grow"><h2>${esc(e.n)}</h2><span class="small muted">${e.note ? `${esc(e.note)}<br>` : ''}${e.lo} bis ${e.hi} Wiederholungen, ${restText(e.rest || 120)} Pause</span></div>${iconBtn('x', `${e.n} entfernen`, `data-a="dropEx" data-x="${xi}"`)}</div>
     ${e.last ? `<p class="small muted">${esc(longDate(e.last.date))}: ${esc(setsText(e.last.sets, e.kind === 'bw'))}</p>` : ''}
-    ${e.sug ? `<p class="hint">${e.sug.up ? `<b>Mehr Gewicht:</b> heute ${dec(e.sug.kg)} kg${e.kind === 'bw' ? ' Zusatz' : ''} mit mindestens ${e.sug.reps} Wiederholungen` : `Heute ${e.kind === 'bw' && !e.sug.kg ? '' : `${dec(e.sug.kg)} kg, `}Ziel ${e.sug.reps} Wiederholungen pro Satz`}</p>` : '<p class="hint">Erstes Mal: Nimm ein Gewicht, bei dem am Satzende noch 2 Wiederholungen möglich wären.</p>'}
+    ${e.sug ? `<p class="hint">${e.sug.up ? `<b>Mehr Gewicht:</b> heute ${dec(e.sug.kg)} kg${e.kind === 'bw' ? ' Zusatz' : ''} mit mindestens ${e.sug.reps} Wiederholungen` : `Heute ${e.kind === 'bw' && !e.sug.kg ? '' : `${dec(e.sug.kg)} kg, `}Ziel ${e.sug.reps} Wiederholungen pro Satz`}</p>` : '<p class="hint">Erstes Mal: Nimm ein Gewicht, bei dem am Satzende noch 1 bis 2 Wiederholungen möglich wären.</p>'}
     <div class="load">${loadHtml(e)}</div>
     <div class="set sethead"><span></span><span>${e.kind === 'bw' ? 'kg zusätzlich' : 'kg'}</span><span>Wdh.</span><span></span></div>
     ${e.sets.map((s, i) => { const h = hintFor(e, i); return `<div class="set ${s.done ? 'done' : ''}" data-i="${i}"><span class="no">${i + 1}</span>
@@ -408,7 +416,7 @@ function tick(btn) {
     if (kg === null || (!kg && e.kind !== 'bw')) { toast('Trag zuerst das Gewicht ein.'); $('[data-k=kg]', row).focus(); return; }
     if (!Number.isInteger(reps) || reps < 1) { toast('Trag die Wiederholungen als ganze Zahl ein.'); $('[data-k=reps]', row).focus(); return; }
     s.kg = raw(kg); s.reps = String(reps); s.done = true;
-    startTimer();
+    startTimer(e.rest || 120);
   }
   save();
   row.classList.toggle('done', s.done); btn.setAttribute('aria-pressed', s.done);
@@ -467,26 +475,27 @@ function sheetPickEx(done) {
     if (!b) return;
     const n = b.dataset.new ? $('#q').value.trim() : b.textContent;
     const base = EXERCISES.find((e) => e.n === n) || S.plans.flatMap((p) => p.ex).find((e) => e.n === n) || { n, kind: '', lo: 8, hi: 12, step: 2.5 };
-    done({ ...base, sets: 3 });
+    done({ rest: 90, ...base, sets: 3 });
   };
 }
 function sheetPlan(id) {
   const orig = S.plans.find((x) => x.id === id), p = structuredClone(orig || { id: uid(), name: '', ex: [] });
   const draw = () => {
     openSheet(orig ? 'Plan bearbeiten' : 'Neuer Plan', `<label class="f">Name<input id="name" maxlength="40" autocomplete="off" value="${esc(p.name)}"></label>
+      <label class="f">Wochentag<select id="wday"><option value="">Kein fester Tag</option>${[1, 2, 3, 4, 5, 6, 0].map((n) => opt(n, DAYS[n], p.day)).join('')}</select></label>
       <div style="margin-top:12px">${p.ex.map((e, i) => `<div style="border-top:1px solid var(--grid);padding:8px 0 12px" data-e="${i}"><div class="row" style="gap:0"><h3 class="grow">${esc(e.n)}</h3>${i ? iconBtn('hoch', `${e.n} nach oben`, 'data-up') : ''}${iconBtn('x', `${e.n} entfernen`, 'data-rm')}</div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${[['sets', 'Sätze'], ['lo', 'Wdh. von'], ['hi', 'bis'], ['step', '+ kg']].map(([k, n]) => `<label class="small muted">${n}<input inputmode="decimal" data-f="${k}" value="${raw(e[k])}"></label>`).join('')}</div></div>`).join('')}</div>
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${[['sets', 'Sätze'], ['lo', 'Wdh. von'], ['hi', 'bis'], ['step', '+ kg'], ['rest', 'Pause s']].map(([k, n]) => `<label class="small muted">${n}<input inputmode="decimal" data-f="${k}" value="${raw(e[k] ?? 120)}" style="padding:0 8px"></label>`).join('')}</div></div>`).join('')}</div>
       <button class="btn full" id="add">${icon('plus')}Übung hinzufügen</button><p class="err" id="err" role="alert"></p>
       <button class="btn main full" id="ok">Plan speichern</button>${orig && S.plans.length > 1 ? '<button class="btn full danger" id="del" style="margin-top:8px">Plan löschen</button>' : ''}`);
-    const read = () => { p.name = $('#name').value.trim(); sheetEl().querySelectorAll('[data-e]').forEach((r) => r.querySelectorAll('[data-f]').forEach((i) => { p.ex[r.dataset.e][i.dataset.f] = L.num(i.value) ?? 0; })); };
+    const read = () => { p.name = $('#name').value.trim(); p.day = $('#wday').value === '' ? null : +$('#wday').value; sheetEl().querySelectorAll('[data-e]').forEach((r) => r.querySelectorAll('[data-f]').forEach((i) => { p.ex[r.dataset.e][i.dataset.f] = L.num(i.value) ?? 0; })); };
     sheetEl().querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => { read(); p.ex.splice(b.closest('[data-e]').dataset.e, 1); draw(); }; });
     sheetEl().querySelectorAll('[data-up]').forEach((b) => { b.onclick = () => { read(); const i = +b.closest('[data-e]').dataset.e; [p.ex[i - 1], p.ex[i]] = [p.ex[i], p.ex[i - 1]]; draw(); }; });
     $('#add').onclick = () => { read(); sheetPickEx((e) => { if (!p.ex.some((x) => x.n === e.n)) p.ex.push(e); draw(); }); };
     if ($('#del')) $('#del').onclick = () => { if (confirm(`Plan „${orig.name}“ löschen? Deine gespeicherten Trainings bleiben erhalten.`)) { S.plans = S.plans.filter((x) => x !== orig); save(); closeSheet(); render(); } };
     $('#ok').onclick = () => {
       read();
-      const bad = p.ex.find((e) => !Number.isInteger(e.sets) || e.sets < 1 || e.sets > 10 || !Number.isInteger(e.lo) || !Number.isInteger(e.hi) || e.lo < 1 || e.hi < e.lo);
-      if (!p.name || !p.ex.length || bad) { $('#err').textContent = bad ? `Bei „${bad.n}“ stimmen Sätze oder Wiederholungen nicht.` : 'Der Plan braucht einen Namen und mindestens eine Übung.'; return; }
+      const bad = p.ex.find((e) => !Number.isInteger(e.sets) || e.sets < 1 || e.sets > 10 || !Number.isInteger(e.lo) || !Number.isInteger(e.hi) || e.lo < 1 || e.hi < e.lo || e.rest < 10 || e.rest > 600);
+      if (!p.name || !p.ex.length || bad) { $('#err').textContent = bad ? `Bei „${bad.n}“ stimmen Sätze, Wiederholungen oder Pause nicht.` : 'Der Plan braucht einen Namen und mindestens eine Übung.'; return; }
       if (orig) Object.assign(orig, p); else S.plans.push(p);
       save(); closeSheet(); render(); toast('Plan gespeichert');
     };
@@ -597,7 +606,7 @@ function profileForm(p, first) {
     <label class="f">Läufe pro Woche<select id="runsPerWeek">${[0, 1, 2, 2.5, 3, 4, 5, 6].map((n) => opt(n, `${n === 2.5 ? '2- bis 3' : n}-mal`, p.runsPerWeek)).join('')}</select></label>${field('runKm', 'km pro Lauf', show(p.runKm))}</div>
     <p class="err" id="err" role="alert"></p><button class="btn main full" style="margin-top:8px" data-a="saveProfile">${first ? 'Los geht’s' : 'Speichern'}</button>`;
 }
-const DEFAULTS = { activity: 'sitzend', goal: 'recomp', strengthPerWeek: 3, strengthMin: 60, runsPerWeek: 2.5, runKm: 5 };
+const DEFAULTS = { activity: 'sitzend', goal: 'recomp', strengthPerWeek: 3, strengthMin: 70, runsPerWeek: 2.5, runKm: 5 };
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const isIos = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function viewWelcome() {
@@ -654,7 +663,7 @@ function importData() {
       const d = JSON.parse(await i.files[0].text());
       if (d.v !== 1 || !d.profile || !LISTS.every((k) => Array.isArray(d[k])) || !d.body.some((b) => b.kg) || !d.plans.length) throw 0;
       if (S.profile && !confirm('Das Backup ersetzt alle Daten auf diesem Gerät. Fortfahren?')) return;
-      S = { ...fresh(), ...d }; save(); render(); toast('Backup eingespielt');
+      S = merge(d); save(); render(); toast('Backup eingespielt');
     } catch { toast('Diese Datei ist kein gültiges Hantelbuch-Backup.'); }
   };
   i.click();
@@ -681,7 +690,7 @@ const ACT = {
   pickFood: (d) => sheetPortion(results[d.i]), delFood: (d) => removeFrom('food', d.id, 'Eintrag gelöscht'),
   editFood: (d) => { const f = S.food.find((x) => x.id === d.id); sheetPortion(f.item || { name: f.name, kcal: f.kcal / (f.factor || 1), p: f.p / (f.factor || 1), c: 0, f: 0, fixed: true }, f); },
   addRun: sheetRun, delRun: (d) => removeFrom('runs', d.id, 'Lauf gelöscht'), addBody: sheetBody,
-  start: (d) => { const p = S.plans.find((x) => x.id === d.id); if (!p.ex.length) return sheetPlan(p.id); S.draft = { plan: p.id, name: p.name, start: Date.now(), ex: p.ex.map(draftEx) }; save(); render(); scrollTo(0, 0); keepAwake(); },
+  start: (d) => { const p = S.plans.find((x) => x.id === d.id); if (!p.ex.length) return sheetPlan(p.id); S.draft = { plan: p.id, name: p.name, note: p.note, start: Date.now(), ex: p.ex.map(draftEx) }; save(); render(); scrollTo(0, 0); keepAwake(); },
   editPlan: (d) => sheetPlan(d.id), newPlan: () => sheetPlan(), showWorkout: (d) => sheetWorkout(d.id),
   tick: (d, el) => tick(el), more: () => { timerEnd += 30000; tickTimer(); }, skip: stopTimer,
   addSet: (d) => { S.draft.ex[d.x].sets.push({ kg: '', reps: '', done: false }); save(); render(); },

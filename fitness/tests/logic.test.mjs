@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../logic.js';
-import { FOODS, defaultPlans } from '../foods.js';
+import { FOODS, defaultPlans, upgradePlans } from '../foods.js';
 
 const me = { sex: 'm', height: 180, age: 30, activity: 'sitzend', goal: 'recomp', strengthPerWeek: 3, strengthMin: 60, runsPerWeek: 2.5, runKm: 5 };
 
@@ -65,4 +65,17 @@ test('Lebensmittel plausibel: Makros passen zu den Kalorien', () => {
     assert.ok(Math.abs(m - x.kcal) <= Math.max(18, x.kcal * 0.12), `${x.name}: ${m} statt ${x.kcal}`);
   }
   for (const p of defaultPlans()) for (const e of p.ex) assert.ok(e.n && e.hi, JSON.stringify(e));
+});
+test('Trainingsplan: Übungen vollständig, geänderte Pläne bleiben erhalten', () => {
+  const show = defaultPlans().map((p) => p.ex.map((e) => `${e.n} ${e.sets}x${e.lo}-${e.hi}`));
+  assert.deepEqual(show, [
+    ['Dips 3x6-10', 'Klimmzüge 3x6-10', 'Butterfly-Maschine 3x10-15', 'Low Rows 3x8-12', 'Seitheben 3x12-20', 'Trizeps Pushdowns 2x10-15'],
+    ['Kniebeugen 3x6-10', 'Bizeps-Curls 3x8-12', 'Beinbeuger 3x10-15', 'Seitheben 3x12-20', 'Reverse Butterfly 3x12-15', 'Wadenheben 3x12-15'],
+    ['Dips 3x6-10', 'Klimmzüge 3x6-10', 'Hammer-Curls 3x8-12', 'Butterfly-Maschine 3x10-15', 'Low Rows 2x8-12', 'Beinstrecker 3x10-15', 'Overhead-Trizeps 3x10-15', 'Seitheben 2x12-20'],
+  ]);
+  const own = [{ name: 'Meiner', ex: [{ n: 'Dips' }] }];
+  assert.equal(upgradePlans(own), own);
+  const old = [['A', 'Kniebeuge,Bankdrücken,Rudern am Kabel,Seitheben,Bizepscurls,Crunches am Kabel'], ['B', 'Rumänisches Kreuzheben,Schulterdrücken Kurzhantel,Latzug,Ausfallschritte,Trizepsdrücken am Kabel,Wadenheben'], ['C', 'Beinpresse,Schrägbankdrücken Kurzhantel,Klimmzüge,Beinbeuger,Face Pulls,Beinheben hängend']]
+    .map(([n, e]) => ({ name: `Ganzkörper ${n}`, ex: e.split(',').map((x) => ({ n: x })) }));
+  assert.equal(upgradePlans(old)[0].id, 'mo');
 });
